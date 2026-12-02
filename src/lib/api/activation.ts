@@ -54,6 +54,12 @@ export type StuckAccount = {
   whatsapp_url: string | null
   organization_id: number | null
   organization_name: string | null
+  /** Onboarding wizard answers of the company (keys below); null for companies created before it. */
+  onboarding_purpose: string | null
+  onboarding_channels: string[] | null
+  onboarding_team_size: string | null
+  /** Website URL or social @handle. */
+  website: string | null
   signed_up_at: string
   last_activity_at: string | null
   source: string
@@ -74,7 +80,42 @@ export type StuckAccounts = {
     from: number | null
     to: number | null
   }
-  filters: { from: string; to: string; step: ActivationStepKey; source: string | null }
+  filters: {
+    from: string
+    to: string
+    step: ActivationStepKey
+    source: string | null
+    purpose: string | null
+    team_size: string | null
+  }
+}
+
+/** "¿Qué te trae a Rellachat?" answers (API OnboardingAnswers::PURPOSES). */
+export const PURPOSE_LABELS: Record<string, string> = {
+  business: "Herramienta para su negocio",
+  team: "Herramienta para su equipo",
+  evaluating: "Evaluando para recomendar",
+  agency: "Agencia (ayuda a un cliente)",
+  personal: "Uso personal o aprendizaje",
+}
+
+/** "¿Por qué canales?" answers. */
+export const CHANNEL_LABELS: Record<string, string> = {
+  whatsapp: "WhatsApp",
+  instagram: "Instagram",
+  messenger: "Messenger",
+  calls: "Llamadas",
+  email: "Correo",
+  other: "Otro",
+}
+
+/** "¿Cuántas personas atienden?" answers. */
+export const TEAM_SIZE_LABELS: Record<string, string> = {
+  "1": "Solo yo",
+  "2_3": "2–3",
+  "4_10": "4–10",
+  "11_25": "11–25",
+  "26_plus": "26+",
 }
 
 export function activationKey(filters: ActivationFilters) {
@@ -82,7 +123,13 @@ export function activationKey(filters: ActivationFilters) {
 }
 
 export function stuckAccountsKey(
-  filters: ActivationFilters & { step: ActivationStepKey; page?: number; per_page?: number }
+  filters: ActivationFilters & {
+    step: ActivationStepKey
+    page?: number
+    per_page?: number
+    purpose?: string
+    team_size?: string
+  }
 ) {
   // Grouping does not apply to the list
   return withQuery("/staff/activation/stuck", {
@@ -90,6 +137,8 @@ export function stuckAccountsKey(
     to: filters.to,
     source: filters.source,
     step: filters.step,
+    purpose: filters.purpose,
+    team_size: filters.team_size,
     page: filters.page,
     per_page: filters.per_page,
   })

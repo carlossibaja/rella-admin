@@ -10,10 +10,15 @@ import { EmptyState, ErrorState } from "@/components/empty-state"
 import { SimplePagination } from "@/components/simple-pagination"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
+  CHANNEL_LABELS,
+  PURPOSE_LABELS,
+  TEAM_SIZE_LABELS,
   sourceLabel,
   stuckAccountsKey,
   type ActivationFilters,
@@ -25,6 +30,73 @@ import { errorMessage, fetchBody } from "@/lib/api/client"
 import { formatDate, formatDateTime } from "@/lib/format"
 
 const PER_PAGE = 25
+const ALL = "all"
+
+/** Onboarding answer filter (Todos + each answer); "" means no filter. */
+function AnswerFilter({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string
+  value: string
+  options: Record<string, string>
+  onChange: (value: string) => void
+}) {
+  return (
+    <div className="grid gap-1.5">
+      <Label className="text-xs text-muted-foreground">{label}</Label>
+      <Select value={value || ALL} onValueChange={(next) => onChange(next === ALL ? "" : next)}>
+        <SelectTrigger className="w-full sm:w-56" aria-label={label}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={ALL}>Todos</SelectItem>
+          {Object.entries(options).map(([key, text]) => (
+            <SelectItem key={key} value={key}>
+              {text}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
+
+/** Company wizard answers: purpose and team size, channels and website underneath. */
+function ProfileCell({ account }: { account: StuckAccount }) {
+  const purpose = account.onboarding_purpose ? PURPOSE_LABELS[account.onboarding_purpose] ?? account.onboarding_purpose : null
+  const teamSize = account.onboarding_team_size
+    ? TEAM_SIZE_LABELS[account.onboarding_team_size] ?? account.onboarding_team_size
+    : null
+  const channels = (account.onboarding_channels ?? []).map((key) => CHANNEL_LABELS[key] ?? key).join(", ")
+
+  if (!purpose && !teamSize && !channels && !account.website) return <span>—</span>
+
+  return (
+    <div className="space-y-0.5 text-xs">
+      {purpose || teamSize ? (
+        <p className="text-sm">{[purpose, teamSize && `Equipo: ${teamSize}`].filter(Boolean).join(" · ")}</p>
+      ) : null}
+      {channels ? <p className="text-muted-foreground">{channels}</p> : null}
+      {account.website ? (
+        account.website.startsWith("@") ? (
+          <p className="text-muted-foreground">{account.website}</p>
+        ) : (
+          <a
+            href={account.website}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="break-all text-primary underline-offset-4 hover:underline"
+          >
+            {account.website.replace(/^https?:\/\//, "")}
+          </a>
+        )
+      ) : null}
+    </div>
+  )
+}
 
 function copyEmail(email: string) {
   void navigator.clipboard
@@ -74,8 +146,10 @@ export function StuckAccounts({
   filters: ActivationFilters
 }) {
   const [page, setPage] = useState(1)
+  const [purpose, setPurpose] = useState("")
+  const [teamSize, setTeamSize] = useState("")
   const { data, error, isLoading, mutate } = useSWR<StuckAccountsPage>(
-    stuckAccountsKey({ ...filters, step, page, per_page: PER_PAGE }),
+    stuckAccountsKey({ ...filters, step, page, per_page: PER_PAGE, purpose, team_size: teamSize }),
     fetchBody
   )
   const rows = data?.data ?? []
@@ -90,6 +164,26 @@ export function StuckAccounts({
             ? `Llegaron hasta este paso y no han completado «${nextStepLabel}». Las más recientes primero.`
             : "Completaron todos los pasos. Las más recientes primero."}
         </CardDescription>
+        <div className="flex flex-wrap gap-3 pt-2">
+          <AnswerFilter
+            label="Motivo"
+            value={purpose}
+            options={PURPOSE_LABELS}
+            onChange={(value) => {
+              setPurpose(value)
+              setPage(1)
+            }}
+          />
+          <AnswerFilter
+            label="Tamaño del equipo"
+            value={teamSize}
+            options={TEAM_SIZE_LABELS}
+            onChange={(value) => {
+              setTeamSize(value)
+              setPage(1)
+            }}
+          />
+        </div>
       </CardHeader>
       {error && !data ? (
         <CardContent className="p-4">
@@ -104,6 +198,7 @@ export function StuckAccounts({
                 <TableHead>Correo</TableHead>
                 <TableHead>Teléfono</TableHead>
                 <TableHead>Empresa</TableHead>
+                <TableHead>Perfil</TableHead>
                 <TableHead>Registro</TableHead>
                 <TableHead>Última actividad</TableHead>
                 <TableHead className="pr-4">Origen</TableHead>
@@ -113,14 +208,14 @@ export function StuckAccounts({
               {loading ? (
                 Array.from({ length: 5 }, (_, i) => (
                   <TableRow key={i}>
-                    <TableCell colSpan={7} className="px-4">
+                    <TableCell colSpan={8} className="px-4">
                       <Skeleton className="h-5 w-full" />
                     </TableCell>
                   </TableRow>
                 ))
               ) : rows.length === 0 ? (
                 <TableRow className="hover:bg-transparent">
-                  <TableCell colSpan={7}>
+                  <TableCell colSpan={8}>
                     <EmptyState icon={Users} title="No hay cuentas en este paso" />
                   </TableCell>
                 </TableRow>
@@ -168,6 +263,9 @@ export function StuckAccounts({
                       ) : (
                         "—"
                       )}
+                    </TableCell>
+                    <TableCell className="min-w-48">
+                      <ProfileCell account={account} />
                     </TableCell>
                     <TableCell className="whitespace-nowrap">{formatDate(account.signed_up_at)}</TableCell>
                     <TableCell className="whitespace-nowrap">{formatDateTime(account.last_activity_at)}</TableCell>
