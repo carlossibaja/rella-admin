@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { ArrowLeftRight, Bot, Building2, ChartColumn, Filter, LayoutDashboard, Mail, ShieldCheck, TrendingUp, UserPlus } from "lucide-react"
+import { ArrowLeftRight, Bot, Building2, ChartColumn, Filter, LayoutDashboard, Mail, ShieldCheck, TrendingUp, UserPlus, Webhook } from "lucide-react"
 
 import { BrandMark } from "@/components/brand"
 import {
@@ -30,6 +30,7 @@ const NAV = [
   { href: "/ai-profit", label: "Ganancia IA", icon: Bot },
   { href: "/transactions", label: "Transacciones", icon: ArrowLeftRight },
   { href: "/email-templates", label: "Plantillas de correo", icon: Mail },
+  { href: "/platform-webhooks", label: "Webhooks", icon: Webhook },
 ] as const
 
 function isActive(pathname: string, href: string) {
