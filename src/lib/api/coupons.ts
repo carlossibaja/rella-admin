@@ -2,7 +2,7 @@ import { api } from "./client"
 
 export const COUPON_CODE_MAX = 50
 export const COUPON_PERCENT_MIN = 1
-export const COUPON_PERCENT_MAX = 100
+export const COUPON_PERCENT_MAX = 80
 export const COUPON_MONTHS_MIN = 1
 export const COUPON_MONTHS_MAX = 36
 
